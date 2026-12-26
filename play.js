@@ -122,6 +122,6 @@
   (() => {
     const p = $('.spent'); let timer = 0;
     const tell = () => { const s = Math.floor(performance.now() / 1000), m = Math.floor(s / 60), n = m; p.textContent = `You have been here for ${m ? m + ' min ' : ''}${s % 60} s. ` + (n ? `The old API would have timed out ${n === 1 ? 'once' : n === 2 ? 'twice' : n + ' times'} by now.` : 'The old API would still be loading its first answer.'); };
-    p.hidden = false; new IntersectionObserver(([e]) => { clearInterval(timer); if (e.isIntersecting) { tell(); timer = setInterval(tell, 1000); } }).observe($('.contact'));
+    p.hidden = false; new IntersectionObserver(es => { const e = es.at(-1); clearInterval(timer); if (e.isIntersecting) { tell(); timer = setInterval(tell, 1000); } }).observe($('.contact'));
   })();
 })();

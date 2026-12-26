@@ -24,6 +24,16 @@
   const d = new Date(); root.style.setProperty('--now', Math.max(72, (d.getFullYear() - 2021) * 12 + d.getMonth() + 1));
   for (let y = 2027; y <= d.getFullYear(); y++) { const s = document.createElement('span'); s.textContent = y; $('.axis div').append(s); }
 
+  /* Wherever the page watches what is on the screen, it reads the last report (es.at(-1)): a busy browser hands over several at once, and only the last one is still true. */
+
+  /* ---------- a video that goes quiet halfway through its download, without an error, is asked for again from the same place (not the booth's: that one is a camera) ---------- */
+  for (const v of $$('video[src]')) {
+    let timer = 0, tries = 0; const off = () => { clearTimeout(timer); }, rest = () => { tries = 0; off(); };
+    const again = () => { if (v.paused || v.readyState > 2) return; tries++; const t = v.currentTime; v.load(); v.currentTime = t; v.play().catch(e => { if (e.name === 'NotAllowedError') v.dispatchEvent(new Event('pause')); }); };
+    const wait = () => { off(); if (!v.paused && v.readyState < 3 && tries < 6) timer = setTimeout(again, 4000 + tries * 2000); };
+    for (const n of ['play', 'waiting', 'progress', 'loadedmetadata']) v.addEventListener(n, wait); v.addEventListener('playing', rest); v.addEventListener('pause', rest);
+  }
+
   /* ---------- the reel and its timeline ---------- */
   (() => {
     const v = $('#reel'), tl = $('.timeline'), seek = $('#tl-seek'), lanes = $('.lanes'), play = $('#tl-play'), sound = $('#tl-sound'), live = $('.live'), clk = $('#tl-clock'), fx = $('#tl-fx');
@@ -49,7 +59,7 @@
       seek.addEventListener('input', () => { drag = true; jump(); }); seek.addEventListener('change', () => { drag = false; });
       play.addEventListener('click', () => { if (v.paused) { wants = true; go(); } else { wants = false; v.pause(); } }); v.addEventListener('click', () => play.click());
       sound.addEventListener('click', () => { v.muted = !v.muted; sound.textContent = v.muted ? 'Sound on' : 'Sound off'; if (!v.muted && v.paused) { wants = true; go(); } });
-      new IntersectionObserver(([en]) => { near = en.isIntersecting; if (near && wants) go(); else if (!near && !v.paused) v.pause(); }, { rootMargin: '-30% 0px' }).observe($('.reels'));
+      new IntersectionObserver(es => { const en = es.at(-1); near = en.isIntersecting; if (near && wants) go(); else if (!near && !v.paused) v.pause(); }, { rootMargin: '-30% 0px' }).observe($('.reels'));
     }).catch(() => {});
   })();
 
@@ -58,11 +68,11 @@
   if (able) { const go = () => setTimeout(() => import('./cast.js').then(m => m.start(hero)).catch(() => { hero.dataset.stage = 'still'; }), 60); document.readyState === 'complete' ? go() : addEventListener('load', go); }
 
   /* ---------- the moon and its pets load when they are close ---------- */
-  const stage = $('.stage'), io = new IntersectionObserver(([en]) => { if (en.isIntersecting) { io.disconnect(); import('./pets.js').then(m => m.start(stage, calm)).catch(() => { stage.dataset.state = 'still'; }); } }, { rootMargin: '900px 0px' }); io.observe(stage);
+  const stage = $('.stage'), io = new IntersectionObserver(es => { const en = es.at(-1); if (en.isIntersecting) { io.disconnect(); import('./pets.js').then(m => m.start(stage, calm)).catch(() => { stage.dataset.state = 'still'; }); } }, { rootMargin: '900px 0px' }); io.observe(stage);
 
   /* ---------- the haunted ward loads the same way, and stays a lit picture for anyone who prefers no motion ---------- */
   const hall = $('.hall'), still = () => { hall.dataset.state = 'still'; };
-  if (calm.matches) still(); else { const io = new IntersectionObserver(([en]) => { if (en.isIntersecting) { io.disconnect(); import('./ghosts.js').then(m => m.start(hall, calm)).catch(still); } }, { rootMargin: '900px 0px' }); io.observe(hall); }
+  if (calm.matches) still(); else { const io = new IntersectionObserver(es => { const en = es.at(-1); if (en.isIntersecting) { io.disconnect(); import('./ghosts.js').then(m => m.start(hall, calm)).catch(still); } }, { rootMargin: '900px 0px' }); io.observe(hall); }
 
   /* ---------- copy the address ---------- */
   const copy = $('#copy'); if (navigator.clipboard) { copy.hidden = false; let back; copy.addEventListener('click', async () => { try { await navigator.clipboard.writeText('dickyanthony0812@gmail.com'); copy.textContent = 'Copied'; } catch { copy.textContent = 'Could not copy, select it above'; } clearTimeout(back); back = setTimeout(() => copy.textContent = 'Copy the address', 2200); }); }

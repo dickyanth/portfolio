@@ -40,7 +40,7 @@
   box.dataset.run = '0'; slow.el.classList.remove('over'); fast.say.textContent = slow.say.textContent = 'ready'; $('.wait-tools').hidden = false; stopB.hidden = true;
   againB.addEventListener('click', start); stopB.addEventListener('click', () => { if (over === null) { finish(Math.max(1, Math.floor(passed()))); againB.focus({ preventScroll: true }); } });
   new ResizeObserver(size).observe(fast.track); size();
-  new IntersectionObserver(([en]) => { seen = en.isIntersecting; if (seen && t0) kick(); ticker.hidden = !t0 || seen || (over !== null && performance.now() - endAt > 8000); }).observe(box);
-  const first = new IntersectionObserver(([en]) => { if (en.isIntersecting) { first.disconnect(); if (!t0) start(); } }, { threshold: .45 }); first.observe(fast.el);
+  new IntersectionObserver(es => { const en = es.at(-1); seen = en.isIntersecting; if (seen && t0) kick(); ticker.hidden = !t0 || seen || (over !== null && performance.now() - endAt > 8000); }).observe(box);
+  const first = new IntersectionObserver(es => { const en = es.at(-1); if (en.isIntersecting) { first.disconnect(); if (!t0) start(); } }, { threshold: .45 }); first.observe(fast.el);
   document.addEventListener('visibilitychange', () => { if (!document.hidden && t0) { kick(); clock(); } });
 })();

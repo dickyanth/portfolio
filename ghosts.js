@@ -54,7 +54,7 @@ export async function start(hall, calm) {
   if (typeof DecompressionStream === 'undefined') throw new Error('old browser');
   /* bright light rolls off softly, and what is not lit is exactly the colour of the page */
   T.ShaderChunk.tonemapping_pars_fragment = T.ShaderChunk.tonemapping_pars_fragment.replace(/(vec3 CustomToneMapping\(\s*vec3 color\s*\)\s*\{)[^}]*\}/, '$1 return 1.0 - exp( - color ); }');
-  const nearby = new IntersectionObserver(([en]) => { near = en.isIntersecting; }, { rootMargin: '900px 0px' }); nearby.observe(hall); await breathe();
+  const nearby = new IntersectionObserver(es => { const en = es.at(-1); near = en.isIntersecting; }, { rootMargin: '900px 0px' }); nearby.observe(hall); await breathe();
   const gl = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'low-power' }); gl.toneMapping = T.CustomToneMapping; gl.shadowMap.enabled = true; gl.shadowMap.type = T.PCFSoftShadowMap;
   const night = new T.Color(getComputedStyle(room).getPropertyValue('--bg').trim()), floorOf = new T.Color(...['r', 'g', 'b'].map(k => -Math.log(1 - night[k]))); gl.setClearColor(night, 1);
   const kit = await load(); await breathe();
@@ -312,7 +312,7 @@ export async function start(hall, calm) {
   for (const p of parts.values()) { await breathe(); for (const o of p) o.visible = true; gl.render(scene, cam); for (const o of p) o.visible = false; }
   for (const [o, v] of seen) o.visible = v; cam.layers.disable(2); await breathe(); gl.render(scene, cam); await breathe();
   new ResizeObserver(size).observe(view); small.addEventListener?.('change', size);
-  new IntersectionObserver(([en]) => { on = en.isIntersecting; if (on) kick(); else if (!film.paused) film.pause(); }).observe(view);
+  new IntersectionObserver(es => { const en = es.at(-1); on = en.isIntersecting; if (on) kick(); else if (!film.paused) film.pause(); }).observe(view);
   document.addEventListener('visibilitychange', () => { if (document.hidden) { if (!film.paused) film.pause(); } else kick(); });
   canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); on = false; film.pause(); film.controls = true; film.removeAttribute('tabindex'); figure.removeAttribute('aria-hidden'); hall.dataset.state = 'still'; });
   /* where things are on the screen, for the tests */

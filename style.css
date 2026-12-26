@@ -86,8 +86,10 @@ h1 { font-size: clamp(2.75rem, min(8.7vw, 15.5vh), 8.5rem); font-stretch: 118%; 
 .cast b { display: block; font-size: 1.25rem; font-weight: 750; font-stretch: 112%; letter-spacing: -.02em; }
 .cast a span { color: var(--ink-soft); }
 .cast a:hover b { text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: .22em; }
-/* two shelves on a narrow screen */
-@media (max-width: 900px) { .cast { grid-template-columns: repeat(40, minmax(0, 1fr)); grid-template-rows: minmax(116px, 1fr) auto minmax(116px, 1fr) auto; gap: 0; } .cast li { grid-column: span 20; } .cast li:nth-child(3) { grid-column: span 16; } .cast li:nth-child(4) { grid-column: span 11; } .cast li:nth-child(5) { grid-column: span 13; } .cast a { padding: 12px 2px 10px; white-space: nowrap; } }
+/* a tablet held sideways: every name still fits on one line */
+@media (min-width: 901px) and (max-width: 1179px) { .cast b { font-size: clamp(.9375rem, 1.66vw, 1.25rem); } .cast a span { font-size: clamp(.875rem, 1.5vw, 1.0625rem); } }
+/* two shelves on a narrow screen, and on one that is taller than it is wide */
+@media (max-width: 900px), (max-width: 1200px) and (max-aspect-ratio: 11/10) { .cast { grid-template-columns: repeat(40, minmax(0, 1fr)); grid-template-rows: minmax(116px, 1fr) auto minmax(116px, 1fr) auto; gap: 0; } .cast li { grid-column: span 20; } .cast li:nth-child(3) { grid-column: span 16; } .cast li:nth-child(4) { grid-column: span 11; } .cast li:nth-child(5) { grid-column: span 13; } .cast a { padding: clamp(12px, 2vw, 22px) 2px 10px; white-space: nowrap; } }
 @media (max-width: 560px) { .cast b { font-size: .9375rem; font-stretch: 98%; } .cast a span { font-size: .8125rem; } }
 @media (max-width: 359px) { .cast a { white-space: normal; } }
 /* a picture of each toy stands in until the stage is live, and stays where it cannot be */
@@ -391,6 +393,7 @@ footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4p
   .axis div { grid-column: 1; }
   .inn .facts { display: block; } .inn .facts li:first-child { border-bottom: 0; }
   .specs, .layer, .angels, .reels, .also li, .inn, .inbox { grid-template-columns: minmax(0, 1fr); }
+  .haermes-head .intro { margin-left: 0; }
   .specs { gap: 24px; }
   .goj-head { grid-template-columns: minmax(0, 1fr); }
   .hall-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }

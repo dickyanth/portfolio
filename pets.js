@@ -178,7 +178,7 @@ export async function start(stage, calm) {
   addEventListener('pointermove', aim, { passive: true }); addEventListener('pointerdown', aim, { passive: true });
   const callBack = () => { if (!fly.on) return; const here = document.activeElement === callB; land(); choose(PETS[0]); const r = freeB.getBoundingClientRect(); if (here && r.top > 0 && r.bottom < innerHeight) freeB.focus({ preventScroll: true }); };
   /* the floating button is only for when the one on the moon is out of sight */
-  let near = false; new IntersectionObserver(([en]) => { near = en.isIntersecting; callB.hidden = !fly.on || near; }).observe(freeB);
+  let near = false; new IntersectionObserver(es => { const en = es.at(-1); near = en.isIntersecting; callB.hidden = !fly.on || near; }).observe(freeB);
   freeB.hidden = calm.matches;
   freeB.addEventListener('click', () => { if (fly.on) return callBack(); choose(PETS[0]); const r = moon.getBoundingClientRect(); takeOff([r.left + r.width / 2, Math.min(innerHeight * .9, Math.max(innerHeight * .1, r.top))]); nameS.textContent = 'Legendary, out for a flight'; freeB.textContent = 'Call it back'; callB.hidden = near; });
   callB.addEventListener('click', callBack); addEventListener('keydown', e => { if (e.key === 'Escape') callBack(); });
@@ -186,7 +186,7 @@ export async function start(stage, calm) {
   addEventListener('resize', () => { if (fly.on) skySize(); });
   const url = new URLSearchParams(location.search).get('pet'), first = PETS.find(p => p.id.toLowerCase() === url) || PETS[0];
   $('.dock').hidden = false; choose(first); size(); const ro = new ResizeObserver(size); ro.observe(stage); ro.observe($('.dock'));
-  new IntersectionObserver(([en]) => { on = en.isIntersecting; if (on) kick(); }).observe(stage);
+  new IntersectionObserver(es => { const en = es.at(-1); on = en.isIntersecting; if (on) kick(); }).observe(stage);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) kick(); });
   canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); if (fly.on) land(); stage.dataset.state = 'still'; $('.dock').hidden = true; });
   stage.dataset.state = 'ready';
