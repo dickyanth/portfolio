@@ -1,5 +1,8 @@
 .env.local
 
+# for people reading the repository, not part of the site
+README.md
+
 # replaced by the December 2026 redesign, kept here only as source files
 base.css
 tokens.css
