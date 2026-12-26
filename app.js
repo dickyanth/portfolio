@@ -18,54 +18,53 @@
   let hue = 'amber', queued = false, tops = [];
   const paint = () => { queued = false; const y = scrollY, at = rooms.filter((r, i) => tops[i] - y <= 40).pop() || rooms[0]; const n = at.dataset.nav; if (n !== hue) { hue = n; root.dataset.room = n; $('meta[name=theme-color]').content = hues[n]; } };
   addEventListener('scroll', () => { if (!queued) { queued = true; requestAnimationFrame(paint); } }, { passive: true });
-  new ResizeObserver(() => { tops = rooms.map(r => r.getBoundingClientRect().top + scrollY - ($('.seam', r)?.clientHeight || 0)); paint(); }).observe(document.body);
+  new ResizeObserver(() => { tops = rooms.map(r => r.getBoundingClientRect().top + scrollY); paint(); }).observe(document.body);
 
   /* years keep growing after 2026 */
   const d = new Date(); root.style.setProperty('--now', Math.max(72, (d.getFullYear() - 2021) * 12 + d.getMonth() + 1));
   for (let y = 2027; y <= d.getFullYear(); y++) { const s = document.createElement('span'); s.textContent = y; $('.axis div').append(s); }
 
-  /* ---------- the race: 5 s against a 60 s timeout, in real time ---------- */
-  const ROWS = 20, NEW = 5000, OLD = 60000, FLIP = 380;
+  /* ---------- the race: 5 s against a 60 s timeout, in real time. Both panels fill from the left at their own true speed ---------- */
+  const NEW = 5000, OLD = 60000, SLIDE = 850, SPARE = .06;
   const newC = $('#race-new'), oldC = $('#race-old'), newT = $('#new-time'), oldT = $('#old-time'), oldS = $('#old-state');
   const lane = $('.lane--old'), stopB = $('#race-stop'), againB = $('#race-again'), nextB = $('#race-next'), ticker = $('.ticker'), tickT = $('.ticker-text');
   const pics = ['images/hero-inn.webp', 'images/angels-tablet.webp', 'images/hero-reel.webp'].map((src, i) => { const im = new Image(); im.onload = () => { size(); kick(); }; if (i) im.fetchPriority = 'low'; im.src = src; return im; });
-  let t0 = 0, over = null, base = 0, tiles = [], grid = { c: 1, w: 1, h: 1 }, covers = [], og = null, pointer = null, raf = 0, seen = true, oldAt = 0;
-  const seed = (i) => { const x = Math.sin(i * 127.1) * 43758.5453; return x - Math.floor(x); };
+  let t0 = 0, over = null, base = 0, slides = [], box = null, obox = null, covers = [], leaving = null, raf = 0, seen = true, oldAt = 0;
+  const lean = { x: 0, y: 0, tx: 0, ty: 0 }, clamp = (n) => Math.max(0, Math.min(1, n)), ease = (p) => 1 - (1 - clamp(p)) ** 4;
 
   const prep = (cv) => { const r = cv.parentElement.getBoundingClientRect(), k = Math.min(devicePixelRatio || 1, 2); cv.width = Math.round(r.width * k); cv.height = Math.round(r.height * k); return { W: cv.width, H: cv.height, k }; };
   function size() {
-    const a = prep(newC), b = prep(oldC); if (!a.W || !a.H) return;
-    const cell = (s) => { const h = s.H / ROWS, c = Math.max(6, Math.round(s.W / h)); return { ...s, h, c, w: s.W / c }; };
-    grid = cell(a); og = cell(b);
-    const n = grid.c * ROWS; if (tiles.length !== n) tiles = Array.from({ length: n }, (_, i) => ({ at: ((i % grid.c) / grid.c * .82 + seed(i) * .18) * (NEW - FLIP), from: -1, to: 0, s: -1, peek: 0 }));
-    tiles.forEach(t => t.drawn = null); /* a resized canvas is an empty one */
-    covers = pics.map(im => { if (!im.complete || !im.naturalWidth) return null; const c = document.createElement('canvas'); c.width = grid.W; c.height = grid.H; const s = Math.max(c.width / im.naturalWidth, c.height / im.naturalHeight), w = im.naturalWidth * s, h = im.naturalHeight * s; c.getContext('2d').drawImage(im, (c.width - w) / 2, (c.height - h) * .4, w, h); return c; });
+    const a = prep(newC), b = prep(oldC); if (!a.W || !a.H) return; box = a; obox = b; oldAt = 0;
+    /* each picture is a little larger than the panel, so it can lean without showing an edge */
+    covers = pics.map((im, i) => { if (!im.complete || !im.naturalWidth) return null; const c = document.createElement('canvas'); c.width = Math.ceil(a.W * (1 + SPARE)); c.height = Math.ceil(a.H * (1 + SPARE)); const s = Math.max(c.width / im.naturalWidth, c.height / im.naturalHeight), w = im.naturalWidth * s, h = im.naturalHeight * s, x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(im, (c.width - w) * (i === 1 ? .9 : .5), (c.height - h) * .4, w, h); return c; }); /* a narrow panel keeps the tablet's keypad */
   }
   const loaded = (now) => now - t0 >= NEW;
+  const put = (x, k, dx = 0, zoom = 1) => { const c = covers[k]; if (!c) return false; const { W, H } = box, w = c.width * zoom, h = c.height * zoom; x.drawImage(c, (W - w) / 2 - lean.x * SPARE * W + dx, (H - h) / 2 - lean.y * SPARE * H, w, h); return true; };
   function drawNew(now) {
-    const x = newC.getContext('2d'), g = grid, e = now - t0, live = e < NEW + 60; let busy = live;
-    for (let i = 0; i < tiles.length; i++) {
-      const t = tiles[i], cx = i % g.c, cy = (i / g.c) | 0; let p, a, b;
-      if (live) { p = (e - t.at) / FLIP; a = -1; b = base; }
-      else { p = t.s < 0 ? 1 : (now - t.s) / FLIP; a = t.from; b = t.to; if (p >= 1 && t.peek && now > t.peek) { t.peek = 0; t.from = t.to; t.to = base; t.s = now; p = 0; a = t.from; b = t.to; } if (p < 1 || t.peek) busy = true; }
-      p = Math.max(0, Math.min(1, p)); const face = p < .5 ? a : b, flat = p === 0 || p === 1; if (flat && t.drawn === face) continue; t.drawn = flat ? face : null;
-      const X = Math.round(cx * g.w), Y = Math.round(cy * g.h), W = Math.round((cx + 1) * g.w) - X, H = Math.round((cy + 1) * g.h) - Y, w = W * Math.abs(Math.cos(Math.PI * p)), src = face >= 0 && covers[face]; x.clearRect(X, Y, W, H);
-      if (src) x.drawImage(src, X, Y, W, H, X + (W - w) / 2, Y, w, H);
-      else { x.fillStyle = '#ffc95c'; x.fillRect(X + (W - w) / 2 + g.k, Y + g.k, Math.max(0, w - 2 * g.k), H - 2 * g.k); }
+    const x = newC.getContext('2d'), { W, H } = box, e = now - t0;
+    lean.x += (lean.tx - lean.x) * .12; lean.y += (lean.ty - lean.y) * .12; const leaning = Math.abs(lean.tx - lean.x) + Math.abs(lean.ty - lean.y) > .002;
+    x.fillStyle = '#ffc95c'; x.fillRect(0, 0, W, H);
+    if (e < NEW) { /* the answer arrives: a soft edge crosses the panel in exactly five seconds */
+      if (leaving !== null && e < 350) { x.globalAlpha = 1 - clamp(e / 350); put(x, leaving); x.globalAlpha = 1; }
+      const p = clamp(e / NEW), soft = W * .16, at = p * (W + soft); x.save(); x.beginPath(); x.rect(0, 0, at, H); x.clip();
+      if (put(x, base, 0, 1 + .07 * (1 - p) ** 2)) { const g = x.createLinearGradient(at - soft, 0, at, 0); g.addColorStop(0, 'rgb(255 201 92 / 0)'); g.addColorStop(1, 'rgb(255 201 92)'); x.fillStyle = g; x.fillRect(at - soft, 0, soft + 1, H); }
+      x.restore(); return true;
     }
-    return busy;
+    /* the next project slides over the last one, which gives way at a third of the speed */
+    const q = slides.map(s => ease((now - s.s) / SLIDE)); for (let i = q.length - 1; i > 0; i--) if (q[i] >= 1) { slides.splice(0, i); q.splice(0, i); break; }
+    slides.forEach((s, i) => {
+      const left = i ? (1 - q[i]) * W : 0, push = q[i + 1] || 0; x.save(); x.beginPath(); x.rect(left, 0, W - left, H); x.clip(); put(x, s.k, left - push * W * .3); x.restore();
+      if (i && left > 0) { const d = Math.min(left, W * .1), g = x.createLinearGradient(left - d, 0, left, 0); g.addColorStop(0, 'rgb(23 19 10 / 0)'); g.addColorStop(1, `rgb(23 19 10 / ${.38 * (1 - q[i])})`); x.fillStyle = g; x.fillRect(left - d, 0, d, H); }
+    });
+    return leaning || slides.length > 1;
   }
   function drawOld(now) {
-    const x = oldC.getContext('2d'), g = og, e = now - t0, dead = over !== null; if (!dead && now >= oldAt && now - oldAt < 30) return true; oldAt = now; x.clearRect(0, 0, g.W, g.H);
-    for (let i = 0; i < g.c * ROWS; i++) {
-      const cx = i % g.c, cy = (i / g.c) | 0;
-      if (dead) x.fillStyle = seed(i) > .86 ? '#2f2716' : '#211b0f';
-      else { const v = Math.max(0, Math.sin(e / 420 - cx * .32 - cy * .12)); x.fillStyle = `rgb(255 ${201 - 14 * v | 0} ${92 - 52 * v | 0})`; }
-      x.fillRect(cx * g.w + g.k, cy * g.h + g.k, g.w - 2 * g.k, g.h - 2 * g.k);
-    }
+    const x = oldC.getContext('2d'), { W, H } = obox, dead = over !== null, p = dead ? over / 60 : clamp((now - t0) / OLD); if (!dead && now >= oldAt && now - oldAt < 30) return true; oldAt = now;
+    x.fillStyle = dead ? '#17130a' : '#ffc95c'; x.fillRect(0, 0, W, H); x.fillStyle = dead ? '#2b2312' : '#f3a100'; x.fillRect(0, 0, W * p, H);
+    if (!dead) { const b = W * .5, at = ((now - t0) / 2200 % 1) * (W + b) - b, g = x.createLinearGradient(at, 0, at + b, 0); g.addColorStop(0, 'rgb(255 236 190 / 0)'); g.addColorStop(.5, 'rgb(255 236 190 / .5)'); g.addColorStop(1, 'rgb(255 236 190 / 0)'); x.fillStyle = g; x.fillRect(at, 0, b, H); }
     return !dead;
   }
-  function frame(now) { raf = 0; if (!og || !covers.length) return; const a = drawNew(now), b = drawOld(now); if ((a || b) && seen && !document.hidden) raf = requestAnimationFrame(frame); }
+  function frame(now) { raf = 0; if (!box) return; const a = drawNew(now), b = drawOld(now); if ((a || b) && seen && !document.hidden) raf = requestAnimationFrame(frame); }
   const kick = () => { if (!raf) raf = requestAnimationFrame(frame); };
 
   const say = (n) => { oldT.innerHTML = `${n}<small>s</small>`; };
@@ -85,23 +84,17 @@
   let timer = 0, endAt = 0, told = false;
   function finish(at) { over = at; endAt = performance.now(); say(at); lane.classList.add('over'); oldS.textContent = at >= 60 ? 'timed out' : 'you gave up'; stopB.hidden = true; kick(); }
   function start() {
-    t0 = performance.now(); over = null; base = 0; told = calm.matches; born = 0; lane.classList.remove('over'); stopB.hidden = false; nextB.hidden = true;
-    tiles.forEach(t => { t.from = -1; t.to = 0; t.s = -1; t.peek = 0; });
+    leaving = t0 && loaded(performance.now()) ? base : null; t0 = performance.now(); over = null; base = 0; slides = [{ k: 0, s: 0 }]; told = calm.matches; born = 0; lane.classList.remove('over'); stopB.hidden = false; nextB.hidden = true;
     if (calm.matches) { t0 -= OLD; finish(60); }
     clearTimeout(timer); clock(); kick();
   }
-  const hit = (ev) => { const r = newC.getBoundingClientRect(); return [(ev.clientX - r.left) / r.width * grid.c, (ev.clientY - r.top) / r.height * ROWS]; };
-  function ripple(x, y) {
-    if (!loaded(performance.now())) return; const now = performance.now(), next = [1, 2, 0].map(k => (base + k) % 3).find(k => covers[k] && k !== base); if (next === undefined) return;
-    tiles.forEach((t, i) => { const dx = i % grid.c - x, dy = ((i / grid.c) | 0) - y; t.from = t.s >= 0 && now < t.s + FLIP / 2 ? t.from : (t.s > now ? t.from : t.to); t.to = next; t.peek = 0; t.s = calm.matches ? now - FLIP : now + Math.hypot(dx, dy) * 22; });
-    base = next; kick();
+  function next() {
+    const now = performance.now(), k = [1, 2].map(n => (base + n) % 3).find(k => covers[k]); if (!loaded(now) || k === undefined) return;
+    base = k; if (calm.matches) slides = [{ k, s: 0 }]; else slides.push({ k, s: now }); kick();
   }
-  newC.addEventListener('pointermove', ev => {
-    if (ev.pointerType === 'touch' || calm.matches || !loaded(performance.now())) return; const now = performance.now(), [x, y] = hit(ev), up = (base + 1) % 3; if (!covers[up]) return;
-    tiles.forEach((t, i) => { if (Math.hypot(i % grid.c + .5 - x, ((i / grid.c) | 0) + .5 - y) > 2.6) return; if (t.peek) { t.peek = now + 700; return; } if (t.s >= 0 && now < t.s + FLIP) return; t.from = base; t.to = up; t.s = now; t.peek = now + 700; }); kick();
-  });
-  newC.addEventListener('click', ev => ripple(...hit(ev)));
-  nextB.addEventListener('click', () => ripple(0, ROWS / 2));
+  newC.addEventListener('pointermove', ev => { if (ev.pointerType === 'touch' || calm.matches) return; const r = newC.getBoundingClientRect(); lean.tx = clamp((ev.clientX - r.left) / r.width) - .5; lean.ty = clamp((ev.clientY - r.top) / r.height) - .5; kick(); });
+  newC.addEventListener('pointerleave', () => { lean.tx = lean.ty = 0; kick(); });
+  newC.addEventListener('click', next); nextB.addEventListener('click', next);
   againB.addEventListener('click', start);
   stopB.addEventListener('click', () => { finish(Math.max(1, Math.floor((performance.now() - t0) / 1000))); againB.focus({ preventScroll: true }); });
   $('.race-tools').hidden = false;

@@ -1,4 +1,4 @@
-/* The headline that gives way to the cursor, the tiled seams between rooms, the approvals inbox, the closing count */
+/* The headline that gives way to the cursor, the curved seams between rooms, the approvals inbox, the closing count */
 (() => {
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, root = document.documentElement;
@@ -50,23 +50,23 @@
     addEventListener('resize', () => { if (lines.length && h1.clientWidth !== width) { at = sweep = null; split(); } });
   })();
 
-  /* ---------- seams: each room arrives as tiles that turn over while you scroll ---------- */
+  /* ---------- seams: each room swells over the end of the one before, and settles flat as it comes up ---------- */
   (() => {
-    if (calm) return; root.classList.add('seams'); const ROWS = 5;
-    const seams = $$('.room').map(room => { const c = document.createElement('canvas'); c.className = 'seam'; c.setAttribute('aria-hidden', 'true'); room.prepend(c); return { c, x: c.getContext('2d'), ink: getComputedStyle(room).getPropertyValue('--bg').trim(), last: -1 }; });
-    const rnd = (i) => { const s = Math.sin(i * 91.7) * 43758.5453; return s - Math.floor(s); };
-    function size() { for (const s of seams) { const k = Math.min(devicePixelRatio || 1, 2); s.c.width = Math.round(s.c.clientWidth * k); s.c.height = Math.round(s.c.clientHeight * k); s.last = -1; s.top = s.c.getBoundingClientRect().top + scrollY; s.tall = s.c.clientHeight; } draw(); }
+    if (calm) return; root.classList.add('seams');
+    const seams = $$('.room').map(room => { const el = document.createElement('div'); el.className = 'seam'; el.setAttribute('aria-hidden', 'true'); el.innerHTML = '<svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M0 100Q50-100 100 100Z"/></svg>'; room.prepend(el); return { room, el, top: 0, d: 1, v: 0, last: -1 }; });
+    let raf = 0, tall = 0; const kick = () => { if (!raf) raf = requestAnimationFrame(draw); };
+    const size = () => { tall = seams[0].el.clientHeight; const at = scrollY; for (const s of seams) s.top = s.room.getBoundingClientRect().top + at; kick(); };
     function draw() {
-      queued = false; const V = innerHeight, at = scrollY;
+      raf = 0; const V = innerHeight, at = scrollY; let busy = false;
       for (const s of seams) {
-        const y = s.top - at; if (y + s.tall < -40 || y > V + 40) continue;
-        const p = Math.max(0, Math.min(1, (V - y) / (V * .72))); if (Math.abs(p - s.last) < .002) continue; s.last = p;
-        const W = s.c.width, H = s.c.height, h = H / ROWS, n = Math.max(8, Math.round(W / h)), w = W / n; s.x.clearRect(0, 0, W, H); s.x.fillStyle = s.ink;
-        for (let j = 0; j < ROWS; j++) for (let x = 0; x < n; x++) { const q = Math.max(0, Math.min(1, (p - ((ROWS - 1 - j) + rnd(j * n + x) * 3) / (ROWS + 2) * .76) / .24)); if (!q) continue; const e = 1 - (1 - q) ** 2, a = w * e; s.x.fillRect(x * w + (w - a) / 2 - .3, j * h - .3, a + .6, h + .6); }
+        const y = s.top - at, p = Math.max(0, Math.min(1, (V - y) / (V * .7))), to = 1 - p * p * (3 - 2 * p);
+        if (y < -40 || y - tall > V + 40) { s.d = to; s.v = 0; } /* out of sight: no need to swing */
+        else { s.v = (s.v + (to - s.d) * .09) * .74; s.d += s.v; if (Math.abs(to - s.d) + Math.abs(s.v) < .001) { s.d = to; s.v = 0; } else busy = true; }
+        const d = Math.max(0, s.d); if (Math.abs(d - s.last) > .0005) { s.last = d; s.el.style.transform = `scaleY(${d.toFixed(4)})`; }
       }
+      if (busy) kick();
     }
-    let queued = false; const ask = () => { if (!queued) { queued = true; requestAnimationFrame(draw); } };
-    addEventListener('scroll', ask, { passive: true }); new ResizeObserver(size).observe(document.body); size();
+    addEventListener('scroll', kick, { passive: true }); addEventListener('resize', size); new ResizeObserver(size).observe(document.body); size();
   })();
 
   /* ---------- the approvals inbox ---------- */

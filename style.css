@@ -77,7 +77,7 @@ h1 { font-size: clamp(2.75rem, min(8.7vw, 15.5vh), 8.5rem); font-stretch: 118%; 
 .lane { display: flex; flex-direction: column; min-width: 0; }
 .lane figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; padding-bottom: 8px; font-size: 1.0625rem; font-variant-numeric: tabular-nums; }
 .lane figcaption b { font-weight: 700; }
-.screen { position: relative; flex: 1; min-height: 200px; overflow: hidden; border-radius: var(--r); background: var(--amber-2); }
+.screen { position: relative; flex: 1; min-height: 200px; overflow: hidden; border-radius: var(--r); background: var(--amber-3); }
 .screen > * { position: absolute; inset: 0; width: 100%; height: 100%; }
 .screen img { object-fit: cover; }
 .js .screen img { visibility: hidden; }
@@ -89,9 +89,10 @@ h1 { font-size: clamp(2.75rem, min(8.7vw, 15.5vh), 8.5rem); font-stretch: 118%; 
 .race-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 24px; padding-top: 8px; min-height: 52px; }
 .race-tools { display: flex; flex-wrap: wrap; gap: 0 24px; }
 
-/* rooms: each arrives as a strip of tiles over the end of the one before */
+/* rooms: each swells over the end of the one before */
 .room { position: relative; background: var(--bg); color: var(--fg); }
-.seam { position: absolute; left: 0; bottom: calc(100% - 1px); width: 100%; height: var(--seam); max-width: none; pointer-events: none; }
+.seam { position: absolute; left: 0; bottom: calc(100% - 1px); width: 100%; height: var(--seam); pointer-events: none; transform-origin: 50% 100%; will-change: transform; }
+.seam svg { display: block; width: 100%; height: 100%; } .seam path { fill: var(--bg); }
 .seams .hero { padding-bottom: var(--seam); }
 :root { --seam: calc(var(--pad) * .94); }
 .sheet { background: var(--bg); padding-block: var(--pad); }
@@ -388,4 +389,4 @@ footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4p
   }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; } }
-@media print { .nav, .race, .race-foot, .inbox, .callback, .spent, .booth, .stage canvas, .dock, .phone, .timeline, .live, #ward, .hall-bar, .hall-film { display: none !important; } .js .goj-head h2 { color: inherit; background: none; } .js .hall { min-height: 0 !important; } .hall-view, .hall-list li::after { display: none !important; } .hall-list li > * { visibility: visible !important; display: block !important; } .stage { min-height: 0; } .hero .wrap { min-height: 0; } body { background: #fff; } }
+@media print { .nav, .seam, .race, .race-foot, .inbox, .callback, .spent, .booth, .stage canvas, .dock, .phone, .timeline, .live, #ward, .hall-bar, .hall-film { display: none !important; } .js .goj-head h2 { color: inherit; background: none; } .js .hall { min-height: 0 !important; } .hall-view, .hall-list li::after { display: none !important; } .hall-list li > * { visibility: visible !important; display: block !important; } .stage { min-height: 0; } .hero .wrap { min-height: 0; } body { background: #fff; } }
