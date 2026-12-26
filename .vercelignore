@@ -1,0 +1,10 @@
+.env.local
+
+# replaced by the December 2026 redesign, kept here only as source files
+base.css
+tokens.css
+images/aetherion-cosmic.jpeg
+images/inn-castle.jpeg
+images/pet-panel.jpeg
+images/reel-thumb.jpg
+images/reels-strip.jpg
