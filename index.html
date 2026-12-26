@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-room="amber">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -12,7 +12,7 @@
 <meta property="og:title" content="Dicky Anthony, software engineer">
 <meta property="og:description" content="I build software people run every day. Payroll software, a photo studio system, two Roblox games and a video pipeline.">
 <meta property="og:url" content="https://portfolio-ruby-five-32.vercel.app/">
-<meta property="og:image" content="https://portfolio-ruby-five-32.vercel.app/images/og.jpg">
+<meta property="og:image" content="https://portfolio-ruby-five-32.vercel.app/images/og.jpg?v=2">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
@@ -22,6 +22,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Mona+Sans:wdth,wght@75..125,200..900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 <script src="play.js" defer></script>
+<script src="race.js" defer></script>
 <script src="booth.js" defer></script>
 <script src="app.js" defer></script>
 </head>
@@ -31,7 +32,7 @@
 <header class="nav">
   <div class="wrap">
     <a class="name" href="#top">Dicky Anthony</a>
-    <a class="ticker" href="#top" hidden><span class="ticker-bar"><i></i></span><span class="ticker-text"></span></a>
+    <a class="ticker" href="#race" hidden><span class="ticker-bar"><i></i></span><span class="ticker-text"></span></a>
     <nav aria-label="Main">
       <a href="#work">Work</a>
       <a href="#experience">Experience</a>
@@ -43,6 +44,7 @@
 <main id="top">
 
   <section class="hero" data-nav="amber">
+    <canvas class="toys" aria-hidden="true"></canvas>
     <div class="wrap">
       <h1>I build software <br class="wide">people run every day.</h1>
       <div class="hero-row">
@@ -53,24 +55,13 @@
         </div>
       </div>
 
-      <div class="race" role="group" aria-label="The same approvals request on two versions of one API, replayed at real speed">
-        <figure class="lane lane--new">
-          <figcaption><b>My rewrite</b><span id="new-time">about 5 s</span></figcaption>
-          <div class="screen"><img src="images/hero-inn.webp" alt="" width="1000" height="590" fetchpriority="high"><canvas id="race-new" aria-hidden="true"></canvas></div>
-        </figure>
-        <figure class="lane lane--old">
-          <figcaption><b>The API before</b><span id="old-state">timed out</span></figcaption>
-          <div class="screen"><canvas id="race-old" aria-hidden="true"></canvas><output class="count" id="old-time" aria-live="off">60<small>s</small></output></div>
-        </figure>
-      </div>
-      <div class="race-foot">
-        <p>One approvals request, replayed at real speed. I rewrote this API at Weefer in 2026.</p>
-        <div class="race-tools" hidden>
-          <button type="button" class="link" id="race-stop">Stop waiting</button>
-          <button type="button" class="link" id="race-again">Replay</button>
-          <button type="button" class="link" id="race-next" hidden>Next project</button>
-        </div>
-      </div>
+      <ul class="cast" aria-label="What I built">
+        <li data-toy="forms"><span class="slot"><img src="images/toy-forms.webp" alt="" fetchpriority="low" decoding="async"></span><a href="#work"><b>Haermes HRIS</b><span>HR and payroll</span></a></li>
+        <li data-toy="camera"><span class="slot"><img src="images/toy-camera.webp" alt="" fetchpriority="low" decoding="async"></span><a href="#angels"><b>The Angels Studio</b><span>Photo studio system</span></a></li>
+        <li data-toy="pets"><span class="slot"><img src="images/toy-pets.webp" alt="" fetchpriority="low" decoding="async"></span><a href="#petinn"><b>Pet Inn</b><span>Roblox game</span></a></li>
+        <li data-toy="ward"><span class="slot"><img src="images/toy-ward.webp" alt="" fetchpriority="low" decoding="async"></span><a href="#goj"><b>Ghosts of Java</b><span>Horror game</span></a></li>
+        <li data-toy="clapper"><span class="slot"><img src="images/toy-clapper.webp" alt="" fetchpriority="low" decoding="async"></span><a href="#reels"><b>Reel factory</b><span>Automated video</span></a></li>
+      </ul>
     </div>
   </section>
 
@@ -98,6 +89,27 @@
       </div>
       <div class="deck" tabindex="0" role="group">
         <div class="deck-end"><b>Inbox clear</b><p class="deck-time"></p><button type="button" class="btn btn--solid" id="refill">Fill it again</button></div>
+      </div>
+    </div>
+
+    <div class="wait" id="race" role="group" aria-label="One history request on two versions of the same API, replayed at real speed">
+      <div class="wait-head">
+        <h3>Then open its history</h3>
+        <p class="intro">It used to time out after 60&nbsp;s. In 2026 I rewrote the API, and it answers in about 5&nbsp;s. Here is one request, replayed on both at real speed.</p>
+      </div>
+      <figure class="run run--new">
+        <figcaption><b>My rewrite</b><span id="new-say">answered</span></figcaption>
+        <div class="run-track"><i></i><output class="run-time" id="new-time" aria-live="off">5<small>s</small></output></div>
+        <ul class="run-rows" aria-label="The answer"></ul>
+      </figure>
+      <figure class="run run--old over">
+        <figcaption><b>The API before</b><span id="old-say">timed out</span></figcaption>
+        <div class="run-track"><i></i><output class="run-time" id="old-time" aria-live="off">60<small>s</small></output></div>
+      </figure>
+      <ol class="run-axis" aria-hidden="true"><li>0 s</li><li>10</li><li>20</li><li>30</li><li>40</li><li>50</li><li>60</li></ol>
+      <div class="wait-tools" hidden>
+        <button type="button" class="btn" id="race-again">Send it again</button>
+        <button type="button" class="btn" id="race-stop">Stop waiting</button>
       </div>
     </div>
 
@@ -129,6 +141,7 @@
         </ul>
       </div>
       <div class="layer">
+        <i class="flow" aria-hidden="true"></i>
         <ul class="nodes" aria-label="API and services"><li><b>API and services</b>C#, ASP.NET Core, about 20 approval modules</li></ul>
         <ul class="did">
           <li><span>Action Required history API, rewritten</span><strong>&#8776;5 s<small>down from a 60 s timeout</small></strong></li>
@@ -136,6 +149,7 @@
         </ul>
       </div>
       <div class="layer">
+        <i class="flow" aria-hidden="true"></i>
         <ul class="nodes" aria-label="Data and jobs">
           <li><b>Database</b>SQL Server or PostgreSQL</li><li><b>Background jobs</b>Hangfire</li><li><b>Push</b>Firebase</li>
         </ul>
@@ -199,8 +213,8 @@
   </div></div></section>
 
   <section class="room room--sky" id="petinn" data-nav="sky"><div class="sheet">
+    <div class="moon" aria-hidden="true"></div>
     <div class="stage" data-state="loading">
-      <div class="moon" aria-hidden="true"></div>
       <img class="stage-still" src="images/pet-puffling.webp" alt="" width="480" height="480" loading="lazy">
       <canvas id="pets" tabindex="0" role="img" aria-label="A 3D pet from the game. Drag or use the left and right arrow keys to turn it, press Enter to pat it."></canvas>
       <div class="wrap stage-ui">

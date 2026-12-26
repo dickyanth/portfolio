@@ -15,93 +15,14 @@
 
   /* ---------- nav colour follows the room ---------- */
   const rooms = $$('[data-nav]'), hues = { amber: '#ffb51f', paper: '#f2f3f1', pink: '#ffd9ea', sky: '#3a4bd0', night: '#08110f', red: '#5e0c14' };
-  let hue = 'amber', queued = false, tops = [];
-  const paint = () => { queued = false; const y = scrollY, at = rooms.filter((r, i) => tops[i] - y <= 40).pop() || rooms[0]; const n = at.dataset.nav; if (n !== hue) { hue = n; root.dataset.room = n; $('meta[name=theme-color]').content = hues[n]; } };
+  const bar = $('.nav'); let hue = 'amber', queued = false, tops = []; /* written on the bar, not on the page: there it would make the browser restyle everything */
+  const paint = () => { queued = false; const y = scrollY, at = rooms.filter((r, i) => tops[i] - y <= 40).pop() || rooms[0]; const n = at.dataset.nav; if (n !== hue) { hue = n; bar.dataset.room = n; $('meta[name=theme-color]').content = hues[n]; } };
   addEventListener('scroll', () => { if (!queued) { queued = true; requestAnimationFrame(paint); } }, { passive: true });
   new ResizeObserver(() => { tops = rooms.map(r => r.getBoundingClientRect().top + scrollY); paint(); }).observe(document.body);
 
   /* years keep growing after 2026 */
   const d = new Date(); root.style.setProperty('--now', Math.max(72, (d.getFullYear() - 2021) * 12 + d.getMonth() + 1));
   for (let y = 2027; y <= d.getFullYear(); y++) { const s = document.createElement('span'); s.textContent = y; $('.axis div').append(s); }
-
-  /* ---------- the race: 5 s against a 60 s timeout, in real time. Both panels fill from the left at their own true speed ---------- */
-  const NEW = 5000, OLD = 60000, SLIDE = 850, SPARE = .06;
-  const newC = $('#race-new'), oldC = $('#race-old'), newT = $('#new-time'), oldT = $('#old-time'), oldS = $('#old-state');
-  const lane = $('.lane--old'), stopB = $('#race-stop'), againB = $('#race-again'), nextB = $('#race-next'), ticker = $('.ticker'), tickT = $('.ticker-text');
-  const pics = ['images/hero-inn.webp', 'images/angels-tablet.webp', 'images/hero-reel.webp'].map((src, i) => { const im = new Image(); im.onload = () => { size(); kick(); }; if (i) im.fetchPriority = 'low'; im.src = src; return im; });
-  let t0 = 0, over = null, base = 0, slides = [], box = null, obox = null, covers = [], leaving = null, raf = 0, seen = true, oldAt = 0;
-  const lean = { x: 0, y: 0, tx: 0, ty: 0 }, clamp = (n) => Math.max(0, Math.min(1, n)), ease = (p) => 1 - (1 - clamp(p)) ** 4;
-
-  const prep = (cv) => { const r = cv.parentElement.getBoundingClientRect(), k = Math.min(devicePixelRatio || 1, 2); cv.width = Math.round(r.width * k); cv.height = Math.round(r.height * k); return { W: cv.width, H: cv.height, k }; };
-  function size() {
-    const a = prep(newC), b = prep(oldC); if (!a.W || !a.H) return; box = a; obox = b; oldAt = 0;
-    /* each picture is a little larger than the panel, so it can lean without showing an edge */
-    covers = pics.map((im, i) => { if (!im.complete || !im.naturalWidth) return null; const c = document.createElement('canvas'); c.width = Math.ceil(a.W * (1 + SPARE)); c.height = Math.ceil(a.H * (1 + SPARE)); const s = Math.max(c.width / im.naturalWidth, c.height / im.naturalHeight), w = im.naturalWidth * s, h = im.naturalHeight * s, x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(im, (c.width - w) * (i === 1 ? .9 : .5), (c.height - h) * .4, w, h); return c; }); /* a narrow panel keeps the tablet's keypad */
-  }
-  const loaded = (now) => now - t0 >= NEW;
-  const put = (x, k, dx = 0, zoom = 1) => { const c = covers[k]; if (!c) return false; const { W, H } = box, w = c.width * zoom, h = c.height * zoom; x.drawImage(c, (W - w) / 2 - lean.x * SPARE * W + dx, (H - h) / 2 - lean.y * SPARE * H, w, h); return true; };
-  function drawNew(now) {
-    const x = newC.getContext('2d'), { W, H } = box, e = now - t0;
-    lean.x += (lean.tx - lean.x) * .12; lean.y += (lean.ty - lean.y) * .12; const leaning = Math.abs(lean.tx - lean.x) + Math.abs(lean.ty - lean.y) > .002;
-    x.fillStyle = '#ffc95c'; x.fillRect(0, 0, W, H);
-    if (e < NEW) { /* the answer arrives: a soft edge crosses the panel in exactly five seconds */
-      if (leaving !== null && e < 350) { x.globalAlpha = 1 - clamp(e / 350); put(x, leaving); x.globalAlpha = 1; }
-      const p = clamp(e / NEW), soft = W * .16, at = p * (W + soft); x.save(); x.beginPath(); x.rect(0, 0, at, H); x.clip();
-      if (put(x, base, 0, 1 + .07 * (1 - p) ** 2)) { const g = x.createLinearGradient(at - soft, 0, at, 0); g.addColorStop(0, 'rgb(255 201 92 / 0)'); g.addColorStop(1, 'rgb(255 201 92)'); x.fillStyle = g; x.fillRect(at - soft, 0, soft + 1, H); }
-      x.restore(); return true;
-    }
-    /* the next project slides over the last one, which gives way at a third of the speed */
-    const q = slides.map(s => ease((now - s.s) / SLIDE)); for (let i = q.length - 1; i > 0; i--) if (q[i] >= 1) { slides.splice(0, i); q.splice(0, i); break; }
-    slides.forEach((s, i) => {
-      const left = i ? (1 - q[i]) * W : 0, push = q[i + 1] || 0; x.save(); x.beginPath(); x.rect(left, 0, W - left, H); x.clip(); put(x, s.k, left - push * W * .3); x.restore();
-      if (i && left > 0) { const d = Math.min(left, W * .1), g = x.createLinearGradient(left - d, 0, left, 0); g.addColorStop(0, 'rgb(23 19 10 / 0)'); g.addColorStop(1, `rgb(23 19 10 / ${.38 * (1 - q[i])})`); x.fillStyle = g; x.fillRect(left - d, 0, d, H); }
-    });
-    return leaning || slides.length > 1;
-  }
-  function drawOld(now) {
-    const x = oldC.getContext('2d'), { W, H } = obox, dead = over !== null, p = dead ? over / 60 : clamp((now - t0) / OLD); if (!dead && now >= oldAt && now - oldAt < 30) return true; oldAt = now;
-    x.fillStyle = dead ? '#17130a' : '#ffc95c'; x.fillRect(0, 0, W, H); x.fillStyle = dead ? '#2b2312' : '#f3a100'; x.fillRect(0, 0, W * p, H);
-    if (!dead) { const b = W * .5, at = ((now - t0) / 2200 % 1) * (W + b) - b, g = x.createLinearGradient(at, 0, at + b, 0); g.addColorStop(0, 'rgb(255 236 190 / 0)'); g.addColorStop(.5, 'rgb(255 236 190 / .5)'); g.addColorStop(1, 'rgb(255 236 190 / 0)'); x.fillStyle = g; x.fillRect(at, 0, b, H); }
-    return !dead;
-  }
-  function frame(now) { raf = 0; if (!box) return; const a = drawNew(now), b = drawOld(now); if ((a || b) && seen && !document.hidden) raf = requestAnimationFrame(frame); }
-  const kick = () => { if (!raf) raf = requestAnimationFrame(frame); };
-
-  const say = (n) => { oldT.innerHTML = `${n}<small>s</small>`; };
-  let shown = '';
-  function clock() {
-    const e = performance.now() - t0, s = Math.min(60, Math.floor(e / 1000));
-    if (over === null && e >= OLD) finish(60);
-    const a = e >= NEW ? 'about 5 s' : (e / 1000).toFixed(1) + ' s'; if (newT.textContent !== a) newT.textContent = a;
-    nextB.hidden = e < NEW; if (e >= NEW && !told) { told = true; hatchHero(); }
-    if (over === null) { say(s); oldS.textContent = 'still loading'; }
-    const txt = over === null ? `Old API, ${s} s` : over >= 60 ? 'Old API, timed out' : `Old API, stopped at ${over} s`;
-    if (txt !== shown) { shown = txt; tickT.textContent = txt; ticker.setAttribute('aria-label', txt + '. Back to the race'); }
-    ticker.style.setProperty('--p', over === null ? Math.min(1, e / OLD) : over / 60);
-    ticker.hidden = seen || (over !== null && performance.now() - endAt > 8000);
-    if (over === null || e < NEW + 200 || performance.now() - endAt < 8400) timer = setTimeout(clock, over === null && e < NEW ? 100 : 250); else timer = 0;
-  }
-  let timer = 0, endAt = 0, told = false;
-  function finish(at) { over = at; endAt = performance.now(); say(at); lane.classList.add('over'); oldS.textContent = at >= 60 ? 'timed out' : 'you gave up'; stopB.hidden = true; kick(); }
-  function start() {
-    leaving = t0 && loaded(performance.now()) ? base : null; t0 = performance.now(); over = null; base = 0; slides = [{ k: 0, s: 0 }]; told = calm.matches; born = 0; lane.classList.remove('over'); stopB.hidden = false; nextB.hidden = true;
-    if (calm.matches) { t0 -= OLD; finish(60); }
-    clearTimeout(timer); clock(); kick();
-  }
-  function next() {
-    const now = performance.now(), k = [1, 2].map(n => (base + n) % 3).find(k => covers[k]); if (!loaded(now) || k === undefined) return;
-    base = k; if (calm.matches) slides = [{ k, s: 0 }]; else slides.push({ k, s: now }); kick();
-  }
-  newC.addEventListener('pointermove', ev => { if (ev.pointerType === 'touch' || calm.matches) return; const r = newC.getBoundingClientRect(); lean.tx = clamp((ev.clientX - r.left) / r.width) - .5; lean.ty = clamp((ev.clientY - r.top) / r.height) - .5; kick(); });
-  newC.addEventListener('pointerleave', () => { lean.tx = lean.ty = 0; kick(); });
-  newC.addEventListener('click', next); nextB.addEventListener('click', next);
-  againB.addEventListener('click', start);
-  stopB.addEventListener('click', () => { finish(Math.max(1, Math.floor((performance.now() - t0) / 1000))); againB.focus({ preventScroll: true }); });
-  $('.race-tools').hidden = false;
-  new ResizeObserver(() => { size(); kick(); }).observe($('.race'));
-  new IntersectionObserver(([en]) => { seen = en.isIntersecting; ticker.hidden = seen || (over !== null && performance.now() - endAt > 8000); if (seen) kick(); }).observe($('.race'));
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) kick(); });
-  size();
 
   /* ---------- the reel and its timeline ---------- */
   (() => {
@@ -132,21 +53,16 @@
     }).catch(() => {});
   })();
 
-  /* ---------- 3D pets load when they are close, or early on a machine that can take it ---------- */
-  const stage = $('.stage'), net = navigator.connection; let pets = null, born = 0;
-  const wake = () => pets ??= import('./pets.js').then(m => m.start(stage, calm)).catch(() => { stage.dataset.state = 'still'; return null; });
-  const io = new IntersectionObserver(([en]) => { if (en.isIntersecting) { io.disconnect(); wake(); } }, { rootMargin: '900px 0px' }); io.observe(stage);
-  const early = !calm.matches && !net?.saveData && !/2g|3g/.test(net?.effectiveType || '') && (navigator.deviceMemory ?? 8) >= 4;
-  /* after the headline has had its moment, and well before the race hands over */
-  if (early) { const go = () => performance.now() < 3500 && setTimeout(() => window.requestIdleCallback ? requestIdleCallback(wake, { timeout: 800 }) : wake(), 1900); document.readyState === 'complete' ? go() : addEventListener('load', go); }
-  /* the fast answer comes back alive: the dragon leaves the finished panel */
-  function hatchHero() { if (!early || !pets) return; const mine = born = performance.now(); pets.then(p => { if (p && mine === born && seen && !document.hidden && performance.now() - mine < 7000 && scrollY < innerHeight * .4) p.flyby(newC.getBoundingClientRect()); }); }
+  /* ---------- the toys under the headline: pictures first, the live stage as soon as the page has settled ---------- */
+  const hero = $('.hero'), net = navigator.connection, able = !calm.matches && !net?.saveData && !/2g|3g/.test(net?.effectiveType || '') && (navigator.deviceMemory ?? 8) >= 2;
+  if (able) { const go = () => setTimeout(() => import('./cast.js').then(m => m.start(hero)).catch(() => { hero.dataset.stage = 'still'; }), 60); document.readyState === 'complete' ? go() : addEventListener('load', go); }
+
+  /* ---------- the moon and its pets load when they are close ---------- */
+  const stage = $('.stage'), io = new IntersectionObserver(([en]) => { if (en.isIntersecting) { io.disconnect(); import('./pets.js').then(m => m.start(stage, calm)).catch(() => { stage.dataset.state = 'still'; }); } }, { rootMargin: '900px 0px' }); io.observe(stage);
 
   /* ---------- the haunted ward loads the same way, and stays a lit picture for anyone who prefers no motion ---------- */
   const hall = $('.hall'), still = () => { hall.dataset.state = 'still'; };
   if (calm.matches) still(); else { const io = new IntersectionObserver(([en]) => { if (en.isIntersecting) { io.disconnect(); import('./ghosts.js').then(m => m.start(hall, calm)).catch(still); } }, { rootMargin: '900px 0px' }); io.observe(hall); }
-
-  start();
 
   /* ---------- copy the address ---------- */
   const copy = $('#copy'); if (navigator.clipboard) { copy.hidden = false; let back; copy.addEventListener('click', async () => { try { await navigator.clipboard.writeText('dickyanthony0812@gmail.com'); copy.textContent = 'Copied'; } catch { copy.textContent = 'Could not copy, select it above'; } clearTimeout(back); back = setTimeout(() => copy.textContent = 'Copy the address', 2200); }); }

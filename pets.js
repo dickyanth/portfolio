@@ -32,10 +32,12 @@ export async function pull(url, quiet = 3000, tries = 6) {
   }
 }
 
-export async function load() {
-  const buf = await pull(new URL('media/pets.bin', import.meta.url));
+/* one download, shared by the stage at the top and the moon further down. Each asks for its own copy, in its own light */
+let file = null; const plain = (m) => { const c = new T.Color().setRGB(...m.c, T.LinearSRGBColorSpace); return new T.MeshStandardMaterial({ color: c, roughness: Math.max(.45, m.r), emissive: m.e ? c : 0x000000, emissiveIntensity: m.e ? .7 : 0 }); };
+export async function load(paint = plain) {
+  const buf = await (file ??= pull(new URL('media/pets.bin', import.meta.url)).catch(e => { file = null; throw e; }));
   const n = new DataView(buf).getUint32(0, true), j = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))), at = 4 + n;
-  const mats = j.mats.map(m => { const c = new T.Color().setRGB(...m.c, T.LinearSRGBColorSpace); return new T.MeshStandardMaterial({ color: c, roughness: Math.max(.45, m.r), emissive: m.e ? c : 0x000000, emissiveIntensity: m.e ? .7 : 0 }); });
+  const mats = j.mats.map(paint);
   const pets = {}; let count = 0;
   for (const m of j.meshes) {
     if (++count % 12 === 0) await breathe();
@@ -58,22 +60,27 @@ export async function load() {
 }
 
 export async function start(stage, calm) {
-  const $ = (s) => stage.querySelector(s), canvas = $('canvas'), moon = $('.moon');
+  const $ = (s) => stage.querySelector(s), canvas = $('canvas'), moon = document.querySelector('.moon');
   const gl = new T.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'low-power' });
   await breathe(); const pets = await load(); await breathe();
   gl.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); gl.toneMapping = T.NoToneMapping;
   const scene = new T.Scene(), cam = new T.PerspectiveCamera(30, 1, .1, 200), turn = new T.Group(), hold = new T.Group(); scene.add(turn); turn.add(hold);
-  scene.add(new T.HemisphereLight(0xffffff, 0xffdf9a, 1.25)); const sun = new T.DirectionalLight(0xfff3d6, 2.1); sun.position.set(4, 9, 8); scene.add(sun); const rim = new T.DirectionalLight(0x9db0ff, 1.8); rim.position.set(-6, 5, -7); scene.add(rim);
+  scene.add(new T.HemisphereLight(0xffffff, 0xffdf9a, 1.25)); const sun = new T.DirectionalLight(0xfff3d6, 2.1); sun.position.set(4, 9, 8); scene.add(sun); const rim = new T.DirectionalLight(0x9db0ff, 3); rim.position.set(-6, 5, -7); scene.add(rim); const glow = new T.DirectionalLight(0xffe2a0, .9); glow.position.set(0, -6, 5); scene.add(glow); /* the moon shines back from below */
   const shade = new T.Mesh(new T.CircleGeometry(1, 48), new T.MeshBasicMaterial({ color: 0xd9b75c, transparent: true, opacity: .55, depthWrite: false })); shade.rotation.x = -Math.PI / 2; turn.add(shade);
 
   /* the timer is there in case the graphics card never answers */
   await Promise.race([Promise.all([gl.compileAsync(pets.Starlume.root, cam, scene), gl.compileAsync(shade, cam, scene)]), new Promise(r => setTimeout(r, 4000))]).catch(() => {}); await breathe();
 
-  const path = new T.CatmullRomCurve3([[-5.4, 1.1, 1], [-2.6, 3.4, -1.6], [.6, 1.9, 1.6], [3.4, 3.9, -.6], [5.6, 2, 1.2], [3, .5, 2.6], [0, 2.9, -2], [-3, .6, 2.2]].map(p => new T.Vector3(...p)), true, 'centripetal'), long = path.getLength();
+  /* the dragon's round: up over the moon on the right, down past the name, over the left edge, then back behind the horizon in one high arch */
+  const FLY = .72, path = new T.CatmullRomCurve3([[6.3, .3, -.3], [5.3, 2.9, -.2], [3, 4, .3], [.5, 3.1, .8], [-1.6, 2, .6], [-3.7, 2.2, 0], [-5.3, 1, -.7], [-5.5, -1.3, -1.6], [-4, -1.5, -2.3], [-2, .5, -2.6], [.4, 1.4, -2.7], [2.8, .6, -2.6], [4.4, -1.5, -2.1], [5.6, -2.2, -1]].map(p => new T.Vector3(...p).divideScalar(FLY)), true, 'centripetal'); path.arcLengthDivisions = 400;
+  /* its back is up on both sides of the moon, so it has to roll over at each end, and does that where the moon hides it */
+  const long = path.getLength(), STEPS = 240, spot = new T.Vector3(), way = new T.Vector3(), ups = Array.from({ length: STEPS }, (_, i) => { path.getPointAt(i / STEPS, spot); path.getTangentAt(i / STEPS, way); const near = Math.max(-1, Math.min(1, (spot.z * FLY + 1.7) / .4)), up = new T.Vector3(way.y * near, -way.x * near, 1.25 - Math.abs(near)); return up.addScaledVector(way, -up.dot(way)).normalize(); });
+  /* a moon nobody sees, exactly where the one on the page is: it hides whatever passes behind */
+  const disc = new T.Mesh(new T.CircleGeometry(1, 160), new T.MeshBasicMaterial({ colorWrite: false })); disc.renderOrder = -1; disc.visible = false; scene.add(disc);
   let cur = null, state = 'idle', since = 0, pat = -9, yaw = 0, spin = 0, dragging = null, on = true, raf = 0, last = 0, heavy = 0, odd = false, W = 0, H = 0, wide = 12, clock = 0, next = null;
-  const nameB = $('.pet-name b'), nameS = $('.pet-name span'), picker = $('.picker'), letter = $('.letter'), tripB = $('#trip'), hatchB = $('#hatch');
+  const START = 8.5, nameB = $('.pet-name b'), nameS = $('.pet-name span'), picker = $('.picker'), letter = $('.letter'), tripB = $('#trip'), hatchB = $('#hatch');
 
-  function put(id) { hold.clear(); cur = id; const P = pets[id]; hold.add(P.root); hold.scale.setScalar(1); hold.position.set(0, 0, 0); hold.rotation.set(0, 0, 0); const s = id === 'Starlume' ? .74 : (id === 'Egg' ? 2.5 : 3.4) / P.size.y; P.root.scale.setScalar(s); P.root.rotation.y = id === 'Starlume' ? 0 : Math.PI; /* the models face away from the camera */ if (id !== 'Starlume') P.root.position.set(P.mid.x * s, -P.low * s, P.mid.z * s); else P.root.position.set(0, 0, 0); shade.visible = id !== 'Starlume'; shade.scale.set(P.size.x * s * .5, P.size.z * s * .5, 1); room(); }
+  function put(id) { hold.clear(); cur = id; const P = pets[id]; hold.add(P.root); hold.scale.setScalar(1); hold.position.set(0, 0, 0); hold.rotation.set(0, 0, 0); const s = id === 'Starlume' ? FLY : (id === 'Egg' ? 2.5 : 3.4) / P.size.y; P.root.scale.setScalar(s); P.root.rotation.y = id === 'Starlume' ? 0 : Math.PI; /* the models face away from the camera */ if (id !== 'Starlume') P.root.position.set(P.mid.x * s, -P.low * s, P.mid.z * s); else P.root.position.set(0, 0, 0); shade.visible = id !== 'Starlume'; disc.visible = !shade.visible; shade.scale.set(P.size.x * s * .5, P.size.z * s * .5, 1); room(); }
   function name(p, extra) { nameB.textContent = p.id; nameS.textContent = p.rarity + ', ' + (extra || p.line); picker.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.textContent === p.id)); }
   function set(s) { state = s; since = clock; tripB.disabled = s !== 'idle'; hatchB.disabled = s === 'crack' || s === 'leave'; hatchB.textContent = s === 'egg' ? 'Crack it open' : 'Hatch an egg'; }
   function choose(p) { if (fly.on) land(); letter.hidden = true; put(p.id); name(p); yaw = p.id === 'Starlume' ? 0 : .45; set('idle'); kick(); }
@@ -108,16 +115,16 @@ export async function start(stage, calm) {
     /* world y = 0 sits on the moon's edge, x = 0 on its centre */
     const css = getComputedStyle(moon), ground = parseFloat(css.top) / H + .014, narrow = W < 900;
     const h = Math.max(narrow ? 11.5 : 10.4, 8.6 / cam.aspect), D = h / 2 / Math.tan(cam.fov * Math.PI / 360), cx = moon.offsetLeft / W + moon.offsetWidth / W / 2 - .5;
-    cam.position.set(-cx * h * cam.aspect, (ground - .5) * h, D); cam.lookAt(cam.position.x, cam.position.y, 0); cam.updateProjectionMatrix(); wide = h * cam.aspect; room(); kick();
+    cam.position.set(-cx * h * cam.aspect, (ground - .5) * h, D); cam.lookAt(cam.position.x, cam.position.y, 0); cam.updateProjectionMatrix(); wide = h * cam.aspect; const R = moon.offsetWidth / 2 * h / H; disc.scale.setScalar(R); disc.position.y = .014 * h - R; room(); kick();
   }
   /* the dragon needs ten units of sky, so it shrinks on a phone */
-  function room() { turn.scale.setScalar(cur === 'Starlume' ? Math.min(1, wide / 11) : 1); }
+  function room() { const far = cur === 'Starlume'; turn.scale.setScalar(far ? Math.min(1, wide / 12.5) : 1); turn.position.x = far ? Math.min(1.2, Math.max(0, (wide - 12) * .14)) : 0; }
   const ease = (x) => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3), tmp = new T.Vector3(), tan = new T.Vector3();
   function pose(t) {
     const P = pets[cur], A = P.parts, k = calm.matches ? 0 : 1, sq = Math.exp(-(clock - pat) * 5) * Math.sin((clock - pat) * 18) * .16;
     if (cur === 'Starlume') {
       const lift = Math.max(0, Math.exp(-(clock - pat) * 2)) * 2.2 * k;
-      for (const g of Object.values(A)) { const z = g.userData.home.z, u = (((t * 2.1 * k + 9 + lift - z) / long) % 1 + 1) % 1; path.getPointAt(u, tmp); path.getTangentAt(u, tan); g.position.copy(tmp); g.lookAt(turn.localToWorld(tmp.clone().sub(tan))); }
+      for (const g of Object.values(A)) { const u = (((t * 2.4 * k + START + lift - g.userData.home.z) / long) % 1 + 1) % 1, q = u * STEPS, i = q | 0; path.getPointAt(u, g.position); path.getTangentAt(u, tan); g.up.lerpVectors(ups[i % STEPS], ups[(i + 1) % STEPS], q - i).applyQuaternion(turn.quaternion); g.lookAt(P.root.localToWorld(tmp.copy(g.position).sub(tan))); }
       return;
     }
     hold.scale.set(1 - sq * .6, 1 + sq + Math.sin(t * 2.6) * .012 * k, 1 - sq * .6);
@@ -147,10 +154,10 @@ export async function start(stage, calm) {
   const fly = { on: null }, freeB = $('#free'), callB = document.querySelector('#callback'), look = new T.Vector3(), lift = new T.Vector3();
   const world = (x, y) => new T.Vector3((x - W / 2) / H * fly.U, (H / 2 - y) / H * fly.U, 0);
   function skySize() { W = innerWidth; H = innerHeight; gl.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5)); gl.setSize(W, H, false); cam.aspect = W / H; fly.U = Math.max(13, 8.6 / cam.aspect); cam.position.set(0, 0, fly.U / 2 / Math.tan(cam.fov * Math.PI / 360)); cam.lookAt(0, 0, 0); cam.updateProjectionMatrix(); }
-  function takeOff(kind, from) {
-    Object.assign(fly, { on: kind, back: cur, t: 0, d: 0, trail: [], up: new T.Vector3(0, .4, 1).normalize(), ang: Math.PI / 2, v: 5, aim: null });
+  function takeOff(from) {
+    Object.assign(fly, { on: true, back: cur, t: 0, d: 0, trail: [], up: new T.Vector3(0, .4, 1).normalize(), ang: Math.PI / 2, v: 5, aim: null });
     hold.clear(); turn.visible = false; D.root.scale.setScalar(S); D.root.position.set(0, 0, 0); D.root.rotation.set(0, 0, 0); sky.add(D.root); sky.visible = true; parts.forEach(g => g.scale.setScalar(.001));
-    canvas.classList.add('fly'); canvas.tabIndex = -1; canvas.setAttribute('aria-hidden', 'true'); document.body.append(canvas); skySize(); fly.head = world(...from); set('fly'); kick();
+    canvas.classList.add('fly'); canvas.tabIndex = -1; canvas.setAttribute('aria-hidden', 'true'); disc.visible = false; document.body.append(canvas); skySize(); fly.head = world(...from); set('fly'); kick();
   }
   function land() {
     const back = PETS.find(p => p.id === fly.back) || PETS[0]; fly.on = null; sky.visible = false; sky.clear(); turn.visible = true; parts.forEach(g => { g.scale.setScalar(1); g.up.set(0, 1, 0); g.rotation.set(0, 0, 0); });
@@ -159,37 +166,28 @@ export async function start(stage, calm) {
   function trail(d, out, up) { const a = fly.trail; let i = a.length - 1; while (i > 0 && a[i - 1].d > d) i--; const q = a[i], p = a[Math.max(0, i - 1)], k = q.d > p.d ? Math.min(1, Math.max(0, (d - p.d) / (q.d - p.d))) : 1; out.lerpVectors(p.p, q.p, k); up?.lerpVectors(p.u, q.u, k); return out; }
   function flyStep(dt, now0) {
     fly.t += dt; const was = fly.head.clone();
-    if (fly.on === 'by') { const u = fly.t * 9.5 / fly.len; if (u >= 1) { land(); return; } fly.path.getPointAt(u, fly.head); }
-    else {
-      const a = fly.aim && fly.t - fly.seen < 6 ? fly.aim : world(W * (.5 + Math.cos(fly.t * .42) * .36), H * (.5 + Math.sin(fly.t * .77) * .32)), dx = a.x - fly.head.x, dy = a.y - fly.head.y, want = Math.atan2(dy, dx), off = Math.atan2(Math.sin(want - fly.ang), Math.cos(want - fly.ang)), max = 3 * dt;
-      fly.ang += Math.max(-max, Math.min(max, off)); fly.v += (4.6 + Math.min(9, Math.hypot(dx, dy) * .9) - fly.v) * dt * 2.4; fly.head.x += Math.cos(fly.ang) * fly.v * dt; fly.head.y += Math.sin(fly.ang) * fly.v * dt; fly.head.z = Math.sin(fly.t * 1.4) * .9;
-    }
+    const a = fly.aim && fly.t - fly.seen < 6 ? fly.aim : world(W * (.5 + Math.cos(fly.t * .42) * .36), H * (.5 + Math.sin(fly.t * .77) * .32)), dx = a.x - fly.head.x, dy = a.y - fly.head.y, want = Math.atan2(dy, dx), off = Math.atan2(Math.sin(want - fly.ang), Math.cos(want - fly.ang)), max = 3 * dt;
+    fly.ang += Math.max(-max, Math.min(max, off)); fly.v += (4.6 + Math.min(9, Math.hypot(dx, dy) * .9) - fly.v) * dt * 2.4; fly.head.x += Math.cos(fly.ang) * fly.v * dt; fly.head.y += Math.sin(fly.ang) * fly.v * dt; fly.head.z = Math.sin(fly.t * 1.4) * .9;
     const go = tmp.copy(fly.head).sub(was), n = go.length(); if (n > 1e-5) { go.divideScalar(n); fly.up.lerp(lift.set(0, 1, .55).normalize(), Math.min(1, dt * 1.6)); fly.up.addScaledVector(go, -fly.up.dot(go)).normalize(); fly.d += n; }
     fly.trail.push({ p: fly.head.clone(), u: fly.up.clone(), d: fly.d }); while (fly.trail.length > 4 && fly.trail[1].d < fly.d - 12 * S - 1) fly.trail.shift();
     for (const g of parts) { const at = fly.d - (g.userData.home.z - nose) * S, k = Math.min(1, Math.max(.001, at / .7)); g.scale.setScalar(k); if (at <= 0) continue; trail(at, tmp, g.up); trail(at - .22, look).sub(trail(at + .22, tan)); if (look.lengthSq() < 1e-8) look.copy(tmp).sub(fly.head); g.position.copy(tmp).divideScalar(S); g.updateMatrixWorld(); g.lookAt(look.normalize().add(tmp)); }
     dispatchEvent(new CustomEvent('starlume', { detail: { x: W / 2 + fly.head.x * H / fly.U, y: H / 2 - fly.head.y * H / fly.U } }));
     gl.render(scene, cam); heavy += (Math.min(25, performance.now() - now0) - heavy) * .08; if (!document.hidden) raf = requestAnimationFrame(step);
   }
-  const aim = e => { if (fly.on === 'free') { fly.aim = world(e.clientX, e.clientY); fly.seen = fly.t; } };
+  const aim = e => { if (fly.on) { fly.aim = world(e.clientX, e.clientY); fly.seen = fly.t; } };
   addEventListener('pointermove', aim, { passive: true }); addEventListener('pointerdown', aim, { passive: true });
-  const callBack = () => { if (fly.on !== 'free') return; const here = document.activeElement === callB; land(); choose(PETS[0]); const r = freeB.getBoundingClientRect(); if (here && r.top > 0 && r.bottom < innerHeight) freeB.focus({ preventScroll: true }); };
+  const callBack = () => { if (!fly.on) return; const here = document.activeElement === callB; land(); choose(PETS[0]); const r = freeB.getBoundingClientRect(); if (here && r.top > 0 && r.bottom < innerHeight) freeB.focus({ preventScroll: true }); };
   /* the floating button is only for when the one on the moon is out of sight */
-  let near = false; new IntersectionObserver(([en]) => { near = en.isIntersecting; callB.hidden = fly.on !== 'free' || near; }).observe(freeB);
+  let near = false; new IntersectionObserver(([en]) => { near = en.isIntersecting; callB.hidden = !fly.on || near; }).observe(freeB);
   freeB.hidden = calm.matches;
-  freeB.addEventListener('click', () => { if (fly.on === 'free') return callBack(); if (fly.on) land(); choose(PETS[0]); const r = moon.getBoundingClientRect(); takeOff('free', [r.left + r.width / 2, Math.min(innerHeight * .9, Math.max(innerHeight * .1, r.top))]); nameS.textContent = 'Legendary, out for a flight'; freeB.textContent = 'Call it back'; callB.hidden = near; });
+  freeB.addEventListener('click', () => { if (fly.on) return callBack(); choose(PETS[0]); const r = moon.getBoundingClientRect(); takeOff([r.left + r.width / 2, Math.min(innerHeight * .9, Math.max(innerHeight * .1, r.top))]); nameS.textContent = 'Legendary, out for a flight'; freeB.textContent = 'Call it back'; callB.hidden = near; });
   callB.addEventListener('click', callBack); addEventListener('keydown', e => { if (e.key === 'Escape') callBack(); });
-  function flyby(r) {
-    if (fly.on || state !== 'idle' || calm.matches) return; takeOff('by', [r.left + r.width / 2, r.top + r.height / 2]); const n = W < 900, p = (x, y, z) => { const v = world(x, y); v.z = z; return v; };
-    fly.path = new T.CatmullRomCurve3(n ? [fly.head.clone(), p(W * .5, H * .5, 1), p(W * .86, H * .3, .4), p(W * .8, H * .62, -.6), p(W * .4, H * .78, .8), p(W * .5, H * 1.15, 0), p(W * .5, H * 1.15 + H / fly.U * 7, 0)]
-      : [fly.head.clone(), p(W * .4, H * .42, 1), p(W * .62, H * .16, .6), p(W * .88, H * .3, -.6), p(W * .84, H * .68, .8), p(W * .6, H * .74, 1.2), p(W * .5, H * 1.1, 0), p(W * .48, H * 1.1 + H / fly.U * 7, 0)], false, 'centripetal'); fly.len = fly.path.getLength();
-  }
   const kick = () => { if (!raf) { last = performance.now(); raf = requestAnimationFrame(step); } };
   addEventListener('resize', () => { if (fly.on) skySize(); });
   const url = new URLSearchParams(location.search).get('pet'), first = PETS.find(p => p.id.toLowerCase() === url) || PETS[0];
   $('.dock').hidden = false; choose(first); size(); const ro = new ResizeObserver(size); ro.observe(stage); ro.observe($('.dock'));
-  new IntersectionObserver(([en]) => { on = en.isIntersecting; if (on && fly.on === 'by') land(); if (on) kick(); }).observe(stage);
+  new IntersectionObserver(([en]) => { on = en.isIntersecting; if (on) kick(); }).observe(stage);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) kick(); });
   canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); if (fly.on) land(); stage.dataset.state = 'still'; $('.dock').hidden = true; });
   stage.dataset.state = 'ready';
-  return { flyby };
 }
